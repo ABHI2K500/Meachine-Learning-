@@ -1,0 +1,80 @@
+# Experiment 5: K-Nearest Neighbors (KNN) - Fashion-MNIST
+
+#date sep10
+
+import numpy as np
+import time
+from sklearn.datasets import fetch_openml
+from sklearn.model_selection import train_test_split
+#knn model
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.metrics import accuracy_score,classification_report
+
+
+fashion_mnist=fetch_openml('Fashion-MNIST',version=1,as_frame=False)
+X=fashion_mnist.data #pixel values
+y=fashion_mnist.target.astype(int) #category labels
+
+print(f"Total dataset size: {X.shape[0]} images,each with {X.shape[1]} pixels.")#each image has 28x28 pixels
+#our images are greyscale therefore all these 784 pixels contain 0(black)-255(white) values to make a picture
+
+
+#take a balanced subset of 12000 images since 70000 images x 784 pixels can become expensive.
+X_subset,_,y_subset,_=train_test_split(
+    X,y,
+    train_size=12000,
+    stratify=y,
+    random_state=42
+)
+
+
+X_train,X_test,y_train,y_test=train_test_split(
+    X_subset,y_subset,
+    test_size=2000,
+    stratify=y_subset,
+    random_state=42
+) #training set=10000,#testing set=2000
+
+print(f"Training images: {X_train.shape[0]}")
+print(f"Testing images: {X_test.shape[0]}")
+
+
+print(f"Before scaling -> Min:{X_train.min()},Max:{X_train.max()}")
+#rescaling to range [0,1]
+X_train=X_train/255.0
+X_test=X_test/255.0
+
+print(f"After scaling -> Min:{X_train.min()},Max:{X_train.max()}")
+
+
+k_values=[1,3,5,7,9,15]
+results={}
+print(f"{'K value':<8} | {'Accuracy':<10} | {'Prediction Time (seconds)':<25}")
+print ("-"*50)
+for k in k_values:
+    #initialize the model
+    knn=KNeighborsClassifier(n_neighbors=k,metric='euclidean',n_jobs=-1)
+    #train the model
+    knn.fit(X_train,y_train)
+    #predict labels for test images and measure time
+    start_time=time.time()
+    y_pred=knn.predict(X_test)
+    elapsed_time=time.time()-start_time
+
+    acc=accuracy_score(y_test,y_pred)
+    results[k]={
+        "accuracy":acc,
+        "time":elapsed_time,
+        "predictions":y_pred
+    }
+    print(f"{k:<8} | {acc*100:<9.2f}% | {elapsed_time:25.2f}")
+
+
+# Readable clothing labels mapped to numbers 0-9
+class_names=[
+    "T-shirts/top","Trousers","Pullover","Dress","Coat","Sandal","Shirt","Sneaker","Bag","Ankled boot"
+     ]
+best_k=max(results,key=lambda k:results[k]["accuracy"])
+print(f"Best k is :{best_k} with {results[best_k]['accuracy'] *100:.2f}% accuracy\n")
+print("Per-class Classification Report:")
+print(classification_report(y_test,results[best_k]["predictions"],target_names=class_names))
